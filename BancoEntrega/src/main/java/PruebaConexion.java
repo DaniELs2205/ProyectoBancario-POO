@@ -23,7 +23,7 @@ public class PruebaConexion {
                         conexion.prepareStatement(sql);
                  ResultSet resultado = consulta.executeQuery()) {
 
-                //
+                
                 if (resultado.next()) {
                     int total = resultado.getInt("total");
                     System.out.println("Usuarios guardados: " + total);

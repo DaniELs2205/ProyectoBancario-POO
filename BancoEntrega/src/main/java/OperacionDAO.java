@@ -120,11 +120,11 @@ public class OperacionDAO {
                     consulta.executeUpdate();
                 }
 
-                // Confirma el saldo y el movimiento juntos.
+                
                 conexion.commit();
 
             } catch (SQLException | RuntimeException e) {
-                // Deshace los cambios si ocurre un error.
+                
                 conexion.rollback();
                 throw e;
             }
@@ -178,7 +178,7 @@ public class OperacionDAO {
                 }
             }
 
-            // No permite retirar más del saldo disponible.
+            
             if (valor.compareTo(saldoAnterior) > 0) {
                 throw new IllegalArgumentException(
                     "Fondos insuficientes."
@@ -316,7 +316,7 @@ public void transferir(
         conexion.setAutoCommit(false);
 
         try {
-            // Bloquear las cuentas siempre en el mismo orden.
+            
             long primera = Math.min(cuentaOrigen, cuentaDestino);
             long segunda = Math.max(cuentaOrigen, cuentaDestino);
 
