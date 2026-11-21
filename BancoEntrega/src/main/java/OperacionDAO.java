@@ -29,13 +29,13 @@ public class OperacionDAO {
 
         try (Connection conexion = ConexionBD.abrir()) {
 
-            // Los cambios se confirmarán juntos al final.
+        
             conexion.setAutoCommit(false);
 
             try {
                 BigDecimal saldoAnterior;
 
-                // Bloquea esta cuenta mientras se realiza la operación.
+                
                 String buscarCuenta = """
                     SELECT saldo
                     FROM cuentas
@@ -120,11 +120,11 @@ public class OperacionDAO {
                     consulta.executeUpdate();
                 }
 
-                // Confirma el saldo y el movimiento juntos.
+                
                 conexion.commit();
 
             } catch (SQLException | RuntimeException e) {
-                // Deshace los cambios si ocurre un error.
+                
                 conexion.rollback();
                 throw e;
             }
@@ -178,7 +178,7 @@ public class OperacionDAO {
                 }
             }
 
-            // No permite retirar más del saldo disponible.
+            
             if (valor.compareTo(saldoAnterior) > 0) {
                 throw new IllegalArgumentException(
                     "Fondos insuficientes."
@@ -316,7 +316,7 @@ public void transferir(
         conexion.setAutoCommit(false);
 
         try {
-            // Bloquear las cuentas siempre en el mismo orden.
+            
             long primera = Math.min(cuentaOrigen, cuentaDestino);
             long segunda = Math.max(cuentaOrigen, cuentaDestino);
 
@@ -363,7 +363,7 @@ public void transferir(
 
             String referencia = "UVG-TR-" + UUID.randomUUID();
 
-            // Registrar la salida de dinero.
+        
             registrarTransferencia(
                 conexion,
                 cuentaOrigen,
@@ -375,7 +375,7 @@ public void transferir(
                 referencia
             );
 
-            // Registrar la entrada de dinero.
+            
             registrarTransferencia(
                 conexion,
                 cuentaDestino,
@@ -573,7 +573,7 @@ public BigDecimal retirarTodo(long numeroCuenta)
 
             conexion.commit();
 
-            // Devuelve el monto que realmente se retiró.
+            
             return saldoAnterior;
 
         } catch (SQLException | RuntimeException e) {

@@ -1504,7 +1504,7 @@ campos.add(mostrarCodigoRegistro);
             try {
                 get();
 
-                // No actualizar otra sesión si el usuario cambió.
+                
                 if (cuentaSesion != sesionOperacion) {
                     return;
                 }
@@ -2201,7 +2201,7 @@ private void buscarMovimiento() {
         return;
     }
 
-    // Mostrar todos para que el filtro no oculte el resultado.
+    
     filtro.setSelectedIndex(0);
     actualizarTabla();
 
@@ -2267,7 +2267,7 @@ private void comprobanteSeleccionado() {
         return;
     }
 
-    // Preparar ambos formatos con los mismos datos.
+    
     final String html =
             Comprobante.generarHtml(cuentaSesion, seleccionado);
 
@@ -2303,7 +2303,7 @@ private void comprobanteSeleccionado() {
         new FlowLayout(FlowLayout.RIGHT)
     );
 
-    // Reutiliza el método de guardado HTML que ya existe.
+    
     controles.add(
         boton("Guardar HTML", e ->
             guardarReciboHtml(html, dialogo)
@@ -2820,19 +2820,17 @@ private void cargarHistorialSesion() {
         }
 
         @Override
-        protected void done() {
-            if (cuentaSesion != sesionConsultada
-        || paginas.getSelectedIndex() != TAB_HISTORIAL
-        || solicitudActual != solicitudHistorial) {
-            return;
-}
-        
-            if (cuentaSesion != sesionConsultada
-                    || paginas.getSelectedIndex() != TAB_HISTORIAL) {
-                return;
-            }
+protected void done() {
+    if (cuentaSesion != sesionConsultada
+            || paginas.getSelectedIndex() != TAB_HISTORIAL
+            || solicitudActual != solicitudHistorial) {
+        return;
+    }
 
-            try {
+    try {
+        movimientosSesion = get();
+        
+
                 movimientosSesion = get();
                 historialDesbloqueado = true;
 

@@ -14,7 +14,7 @@ public class RegistroDAO {
             String codigo,
             BigDecimal saldoInicial) throws SQLException {
 
-        // Reutiliza las validaciones de Usuario.
+        
         Usuario usuario = new Usuario(
             nombreUsuario, nombreCompleto, codigo
         );
