@@ -207,6 +207,33 @@ public List<CuentaDirectorio> listarDirectorio()
 
     return cuentas;
 }
+public String consultarTitular(long numeroCuenta)
+        throws SQLException {
+
+    String sql = """
+        SELECT u.nombre_completo
+        FROM cuentas c
+        INNER JOIN usuarios u ON u.id = c.usuario_id
+        WHERE c.numero_cuenta = ?
+        """;
+
+    try (Connection conexion = ConexionBD.abrir();
+         PreparedStatement consulta =
+                 conexion.prepareStatement(sql)) {
+
+        consulta.setLong(1, numeroCuenta);
+
+        try (ResultSet resultado = consulta.executeQuery()) {
+            if (!resultado.next()) {
+                throw new IllegalArgumentException(
+                    "No existe la cuenta destino " + numeroCuenta
+                );
+            }
+
+            return resultado.getString("nombre_completo");
+        }
+    }
+}
 
 }
 

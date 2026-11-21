@@ -36,7 +36,8 @@ public class Main extends JFrame {
 
     private final JTextField codigoHistorial = new JTextField(22);
     private final JTextField usuarioIngreso = new JTextField(22);
-    private final JTextField codigoIngreso = new JTextField(22);
+    private final JPasswordField codigoIngreso =
+        new JPasswordField(22);
     private final JTextField montoOperacion = campoNumerico();
     private final JTextField numeroDestino = campoNumerico();
 
@@ -56,6 +57,8 @@ public class Main extends JFrame {
     private ConsultaHistorial consultaHistorial;
     private CuentaBancaria cuenta;
     private CuentaSesion cuentaSesion;
+    private long solicitudResumen = 0;
+    private long solicitudHistorial = 0;
     private boolean operacionEnCurso;
     private boolean registroEnCurso;
     private java.util.List<MovimientoGuardado> movimientosSesion =
@@ -540,14 +543,43 @@ formulario.add(encabezado, BorderLayout.NORTH);
         campos.add(usuarioIngreso);
 
         campos.add(new JLabel("Código de acceso"));
-        campos.add(codigoIngreso);
+campos.add(codigoIngreso);
 
-        formulario.add(campos, BorderLayout.CENTER);
+final char caracterOcultoIngreso =
+        codigoIngreso.getEchoChar();
+
+JCheckBox mostrarCodigoIngreso =
+        new JCheckBox("Mostrar código");
+
+mostrarCodigoIngreso.setOpaque(false);
+
+mostrarCodigoIngreso.addActionListener(e -> {
+    codigoIngreso.setEchoChar(
+        mostrarCodigoIngreso.isSelected()
+            ? (char) 0
+            : caracterOcultoIngreso
+    );
+});
+
+codigoIngreso.addHierarchyListener(e -> {
+    boolean cambioVisibilidad =
+            (e.getChangeFlags()
+            & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0;
+
+    if (cambioVisibilidad && !codigoIngreso.isShowing()) {
+        mostrarCodigoIngreso.setSelected(false);
+        codigoIngreso.setEchoChar(caracterOcultoIngreso);
+    }
+});
+
+campos.add(mostrarCodigoIngreso);
+
+formulario.add(campos, BorderLayout.CENTER);
 
         JButton entrar = boton("Ingresar", e -> {
-    String nombreUsuario = usuarioIngreso.getText().trim();
-    String codigo = codigoIngreso.getText();
-
+        String nombreUsuario = usuarioIngreso.getText().trim();
+        String codigo = new String(codigoIngreso.getPassword());
+    
     if (nombreUsuario.isBlank()) {
         mostrarError("Escribe tu nombre de usuario.");
         return;
@@ -752,7 +784,7 @@ formulario.add(encabezado, BorderLayout.NORTH);
 
     JTextField nombre = new JTextField(28);
     JTextField usuario = new JTextField(28);
-    JTextField codigo = new JTextField(28);
+    JPasswordField codigo = new JPasswordField(28);
     JTextField inicial = campoNumerico();
 
     inicial.setText("0.00");
@@ -770,17 +802,43 @@ formulario.add(encabezado, BorderLayout.NORTH);
     campos.add(usuario);
 
     campos.add(new JLabel("Código de acceso (lo eliges tú)"));
-    campos.add(codigo);
+campos.add(codigo);
+
+final char caracterOcultoRegistro = codigo.getEchoChar();
+
+JCheckBox mostrarCodigoRegistro =
+        new JCheckBox("Mostrar código");
+
+mostrarCodigoRegistro.setOpaque(false);
+
+mostrarCodigoRegistro.addActionListener(e -> {
+    codigo.setEchoChar(
+        mostrarCodigoRegistro.isSelected()
+            ? (char) 0
+            : caracterOcultoRegistro
+    );
+});
+
+codigo.addHierarchyListener(e -> {
+    boolean cambioVisibilidad =
+            (e.getChangeFlags()
+            & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0;
+
+    if (cambioVisibilidad && !codigo.isShowing()) {
+        mostrarCodigoRegistro.setSelected(false);
+        codigo.setEchoChar(caracterOcultoRegistro);
+    }
+});
+
+campos.add(mostrarCodigoRegistro);
 
     campos.add(new JLabel("Saldo inicial (Q)"));
     campos.add(inicial);
 
     campos.add(new JLabel(
-        "El número de cuenta se genera automáticamente al registrar."
     ));
 
     campos.add(new JLabel(
-        "Los datos se guardan en MySQL y permanecen al cerrar el programa."
     ));
 
     formulario.add(campos, BorderLayout.CENTER);
@@ -791,9 +849,11 @@ formulario.add(encabezado, BorderLayout.NORTH);
     }
     final String nombreUsuario = usuario.getText().trim();
     final String nombreCompleto = nombre.getText().trim();
-    final String codigoAcceso = codigo.getText();
-    final BigDecimal saldoInicial;
+    final String codigoAcceso =
+        new String(codigo.getPassword());
 
+        final BigDecimal saldoInicial;
+        
     try {
         saldoInicial = leerDinero(inicial.getText());
     } catch (IllegalArgumentException error) {
@@ -1109,7 +1169,27 @@ formulario.add(encabezado, BorderLayout.NORTH);
         botones.add(boton("Transferir", e -> transferir()));
         botones.add(
                 boton("Retirar todo el saldo", e -> retirarTodo())
+            );
+
+        botones.add(
+            boton("Cambiar código", e -> cambiarCodigoAcceso())
         );
+
+        botones.add(
+    boton("Actualizar saldo", e -> {
+        if (cuentaSesion == null) {
+            mostrarError("Primero inicia sesión.");
+            return;
+        }
+
+        if (operacionEnCurso) {
+            mostrarError("Espera a que termine la operación actual.");
+            return;
+        }
+
+        actualizarResumenSesion();
+    })
+);
 
         formulario.add(botones, BorderLayout.SOUTH);
         operacionesCuenta.add(formulario);
@@ -1471,8 +1551,145 @@ formulario.add(encabezado, BorderLayout.NORTH);
 
     tarea.execute();
 }
+        private void cambiarCodigoAcceso() {
+    if (cuentaSesion == null) {
+        mostrarError("Primero inicia sesión.");
+        return;
+    }
 
-        private void transferir() {
+    if (operacionEnCurso || registroEnCurso) {
+        mostrarError("Espera a que termine el proceso actual.");
+        return;
+    }
+
+    final CuentaSesion sesionCambio = cuentaSesion;
+
+    JPasswordField actual = new JPasswordField(20);
+    JPasswordField nuevo = new JPasswordField(20);
+    JPasswordField confirmacion = new JPasswordField(20);
+
+    JPanel campos = new JPanel(new GridLayout(0, 1, 0, 6));
+
+    campos.add(new JLabel("Código actual"));
+    campos.add(actual);
+
+    campos.add(new JLabel("Código nuevo"));
+    campos.add(nuevo);
+
+    campos.add(new JLabel("Confirmar código nuevo"));
+    campos.add(confirmacion);
+
+    campos.add(new JLabel(
+        "Usa de 3 a 12 caracteres: letras y números."
+    ));
+
+    int respuesta = JOptionPane.showConfirmDialog(
+        this,
+        campos,
+        "Cambiar código de acceso",
+        JOptionPane.OK_CANCEL_OPTION,
+        JOptionPane.PLAIN_MESSAGE
+    );
+
+    if (respuesta != JOptionPane.OK_OPTION
+            || cuentaSesion != sesionCambio) {
+
+        actual.setText("");
+        nuevo.setText("");
+        confirmacion.setText("");
+        return;
+    }
+
+    final String codigoActual =
+            new String(actual.getPassword());
+
+    final String codigoNuevo =
+            new String(nuevo.getPassword());
+
+    final String codigoConfirmado =
+            new String(confirmacion.getPassword());
+
+    actual.setText("");
+    nuevo.setText("");
+    confirmacion.setText("");
+
+    operacionEnCurso = true;
+    estado.setText("Actualizando código de acceso...");
+
+    SwingWorker<Void, Void> tarea = new SwingWorker<Void, Void>() {
+
+        @Override
+        protected Void doInBackground() throws Exception {
+            UsuarioDAO dao = new UsuarioDAO();
+
+            dao.cambiarCodigo(
+                sesionCambio.usuarioId(),
+                codigoActual,
+                codigoNuevo,
+                codigoConfirmado
+            );
+
+            return null;
+        }
+
+        @Override
+        protected void done() {
+            try {
+                get();
+
+                if (cuentaSesion != sesionCambio) {
+                    return;
+                }
+
+                cerrarSesion();
+
+                JOptionPane.showMessageDialog(
+                    Main.this,
+                    "Código actualizado correctamente."
+                    + "\nInicia sesión con tu nuevo código.",
+                    "Código actualizado",
+                    JOptionPane.INFORMATION_MESSAGE
+                );
+
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+
+                mostrarError(
+                    "Se interrumpió la comprobación del cambio."
+                    + "\nEl resultado no pudo confirmarse."
+                    + "\nAntes de repetir, comprueba si puedes"
+                    + " ingresar con el código nuevo."
+                );
+
+            } catch (java.util.concurrent.ExecutionException error) {
+                Throwable causa = error.getCause();
+
+                if (causa instanceof IllegalArgumentException) {
+                    estado.setText("Cambio de código rechazado.");
+                    mostrarError(causa.getMessage());
+
+                } else {
+                    estado.setText(
+                        "No se pudo confirmar el cambio de código."
+                    );
+
+                    mostrarError(
+                        "No se pudo confirmar el cambio."
+                        + "\nAntes de repetir, comprueba si puedes"
+                        + " ingresar con el código nuevo."
+                    );
+                }
+
+            } finally {
+                operacionEnCurso = false;
+            }
+        }
+    };
+
+    tarea.execute();
+}
+
+       private void transferir() {
     if (cuentaSesion == null) {
         mostrarError("Primero inicia sesión.");
         return;
@@ -1519,22 +1736,106 @@ formulario.add(encabezado, BorderLayout.NORTH);
     final CuentaSesion sesionOperacion = cuentaSesion;
     final long origen = sesionOperacion.numeroCuenta();
 
-    int respuesta = JOptionPane.showConfirmDialog(
-        this,
-        "¿Transferir Q" + Dinero.formatear(monto)
-        + "\nDesde la cuenta: " + origen
-        + "\nHacia la cuenta: " + destino + "?",
-        "Confirmar transferencia",
-        JOptionPane.YES_NO_OPTION,
-        JOptionPane.QUESTION_MESSAGE
-    );
-
-    if (respuesta != JOptionPane.YES_OPTION) {
-        estado.setText("Transferencia cancelada.");
-        return;
-    }
-
     operacionEnCurso = true;
+    estado.setText("Consultando la cuenta destino...");
+
+    SwingWorker<String, Void> consulta =
+            new SwingWorker<String, Void>() {
+
+        @Override
+        protected String doInBackground() throws Exception {
+            CuentaDAO dao = new CuentaDAO();
+            return dao.consultarTitular(destino);
+        }
+
+        @Override
+        protected void done() {
+            boolean transferenciaIniciada = false;
+
+            try {
+                String titularDestino = get();
+
+                if (cuentaSesion != sesionOperacion) {
+                    return;
+                }
+
+                int respuesta = JOptionPane.showConfirmDialog(
+                    Main.this,
+                    "Revisa los datos antes de confirmar."
+                    + "\n\nTitular destino: " + titularDestino
+                    + "\nCuenta destino: " + destino
+                    + "\nCuenta de origen: " + origen
+                    + "\nMonto: Q" + Dinero.formatear(monto)
+                    + "\n\n¿Deseas realizar la transferencia?",
+                    "Confirmar transferencia",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.QUESTION_MESSAGE
+                );
+
+                if (respuesta != JOptionPane.YES_OPTION) {
+                    estado.setText("Transferencia cancelada.");
+                    return;
+                }
+
+                // Comprobar nuevamente la sesión tras la confirmación.
+                if (cuentaSesion != sesionOperacion) {
+                    return;
+                }
+
+                ejecutarTransferenciaConfirmada(
+                    sesionOperacion,
+                    destino,
+                    monto,
+                    titularDestino
+                );
+
+                transferenciaIniciada = true;
+
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+
+                estado.setText("Consulta de destino interrumpida.");
+                mostrarError(
+                    "Se interrumpió la consulta."
+                    + "\nNo se inició ninguna transferencia."
+                );
+
+            } catch (java.util.concurrent.ExecutionException error) {
+                Throwable causa = error.getCause();
+
+                String detalle = causa != null
+                        ? causa.getMessage()
+                        : error.getMessage();
+
+                estado.setText("No se pudo verificar la cuenta destino.");
+
+                mostrarError(
+                    "No se pudo consultar la cuenta destino: "
+                    + detalle
+                    + "\nNo se inició ninguna transferencia."
+                );
+
+            } finally {
+                // Si se inició el envío, el segundo método
+                // liberará esta bandera al terminar.
+                if (!transferenciaIniciada) {
+                    operacionEnCurso = false;
+                }
+            }
+        }
+    };
+
+    consulta.execute();
+}
+
+private void ejecutarTransferenciaConfirmada(
+        CuentaSesion sesionOperacion,
+        long destino,
+        BigDecimal monto,
+        String titularDestino) {
+
+    final long origen = sesionOperacion.numeroCuenta();
+
     estado.setText("Procesando transferencia...");
 
     SwingWorker<Void, Void> tarea = new SwingWorker<Void, Void>() {
@@ -1565,6 +1866,7 @@ formulario.add(encabezado, BorderLayout.NORTH);
                     Main.this,
                     "Transferencia registrada por Q"
                     + Dinero.formatear(monto)
+                    + "\nTitular destino: " + titularDestino
                     + "\nCuenta destino: " + destino,
                     "Transferencia realizada",
                     JOptionPane.INFORMATION_MESSAGE
@@ -1584,9 +1886,13 @@ formulario.add(encabezado, BorderLayout.NORTH);
                 if (causa instanceof IllegalArgumentException) {
                     mostrarError(causa.getMessage());
                 } else {
+                    String detalle = causa != null
+                            ? causa.getMessage()
+                            : error.getMessage();
+
                     mostrarError(
                         "No se pudo confirmar la transferencia: "
-                        + causa.getMessage()
+                        + detalle
                         + "\nConsulta el historial antes de repetir."
                     );
                 }
@@ -2397,6 +2703,7 @@ private void comprobanteSeleccionado() {
     }
 
     final CuentaSesion sesionConsultada = cuentaSesion;
+    final long solicitudActual = ++solicitudResumen;
 
     SwingWorker<ResumenCuenta, Void> tarea =
             new SwingWorker<ResumenCuenta, Void>() {
@@ -2412,6 +2719,11 @@ private void comprobanteSeleccionado() {
 
         @Override
         protected void done() {
+            if (cuentaSesion != sesionConsultada
+            || solicitudActual != solicitudResumen) {
+            return;
+        }
+
             try {
                 ResumenCuenta resumen = get();
 
@@ -2479,6 +2791,7 @@ private void cargarHistorialSesion() {
     }
 
     final CuentaSesion sesionConsultada = cuentaSesion;
+    final long solicitudActual = ++solicitudHistorial;
 
     historialDesbloqueado = false;
     movimientosSesion.clear();
@@ -2508,7 +2821,12 @@ private void cargarHistorialSesion() {
 
         @Override
         protected void done() {
-            // No mostrar datos de otra sesión ni de otra pantalla.
+            if (cuentaSesion != sesionConsultada
+        || paginas.getSelectedIndex() != TAB_HISTORIAL
+        || solicitudActual != solicitudHistorial) {
+            return;
+}
+        
             if (cuentaSesion != sesionConsultada
                     || paginas.getSelectedIndex() != TAB_HISTORIAL) {
                 return;
