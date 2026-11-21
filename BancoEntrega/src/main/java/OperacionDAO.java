@@ -29,13 +29,13 @@ public class OperacionDAO {
 
         try (Connection conexion = ConexionBD.abrir()) {
 
-            // Los cambios se confirmarán juntos al final.
+        
             conexion.setAutoCommit(false);
 
             try {
                 BigDecimal saldoAnterior;
 
-                // Bloquea esta cuenta mientras se realiza la operación.
+                
                 String buscarCuenta = """
                     SELECT saldo
                     FROM cuentas
@@ -363,7 +363,7 @@ public void transferir(
 
             String referencia = "UVG-TR-" + UUID.randomUUID();
 
-            // Registrar la salida de dinero.
+        
             registrarTransferencia(
                 conexion,
                 cuentaOrigen,
@@ -375,7 +375,7 @@ public void transferir(
                 referencia
             );
 
-            // Registrar la entrada de dinero.
+            
             registrarTransferencia(
                 conexion,
                 cuentaDestino,
@@ -573,7 +573,7 @@ public BigDecimal retirarTodo(long numeroCuenta)
 
             conexion.commit();
 
-            // Devuelve el monto que realmente se retiró.
+            
             return saldoAnterior;
 
         } catch (SQLException | RuntimeException e) {
